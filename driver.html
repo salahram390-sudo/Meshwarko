@@ -34,7 +34,7 @@
 
         alert("OneSignal initialized successfully: " + basePath);
       } catch (e) {
-        console.warn("OneSignal init failed:", e?.message);
+        alert("OneSignal ERROR: " + (e?.message || e));
       }
     });
   </script>
