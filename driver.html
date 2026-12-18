@@ -20,28 +20,32 @@
     OneSignalDeferred.push(async function (OneSignal) {
       alert("ONESIGNAL CALLBACK STARTED");
       try {
-        const isGitHubPages = location.hostname.includes("github.io");
-        const basePath = isGitHubPages ? "/Meshwarko/" : "/";
-        alert("ONESIGNAL INIT STARTING");
+  const isGitHubPages = location.hostname.includes("github.io");
+  const basePath = isGitHubPages ? "/Meshwarko/" : "/";
 
-const initTimer = setTimeout(() => {
-  alert("ONESIGNAL INIT STILL WAITING");
-}, 15000);
+  alert("ONESIGNAL INIT STARTING");
 
-await OneSignal.init({
-          appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
-          serviceWorkerParam: { scope: basePath },
-          serviceWorkerPath: basePath + "OneSignalSDKWorker.js",
-          notifyButton: { enable: false },
-          allowLocalhostAsSecureOrigin: false,
-          autoResubscribe: true,
-          autoPrompt: false
-        });
+  const initTimer = setTimeout(() => {
+    alert("ONESIGNAL INIT STILL WAITING");
+  }, 15000);
 
-        alert("OneSignal initialized successfully: " + basePath);
-      } catch (e) {
-        alert("OneSignal ERROR: " + (e?.message || e));
-      }
+  await OneSignal.init({
+    appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
+    serviceWorkerParam: { scope: basePath },
+    serviceWorkerPath: basePath + "OneSignalSDKWorker.js",
+    notifyButton: { enable: false },
+    allowLocalhostAsSecureOrigin: false,
+    autoResubscribe: true,
+    autoPrompt: false
+  });
+
+  clearTimeout(initTimer);
+
+  alert("OneSignal initialized successfully: " + basePath);
+
+} catch (e) {
+  alert("OneSignal ERROR: " + (e?.message || e));
+}
     });
   </script>
 </head>
