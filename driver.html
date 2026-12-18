@@ -18,6 +18,7 @@
     window.OneSignalDeferred = window.OneSignalDeferred || [];
 
     OneSignalDeferred.push(async function (OneSignal) {
+      alert("ONESIGNAL CALLBACK STARTED");
       try {
         const isGitHubPages = location.hostname.includes("github.io");
         const basePath = isGitHubPages ? "/Meshwarko/" : "/";
