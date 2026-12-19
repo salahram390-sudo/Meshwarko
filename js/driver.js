@@ -1229,6 +1229,7 @@ btnSendOffer?.addEventListener("click", async () => {
 });
 
 btnAccept?.addEventListener("click", async () => {
+  ensureNotificationPermission(true).catch(() => {});
   if (!selectedRideId || !myUser) return;
 
   btnAccept.disabled = true;
