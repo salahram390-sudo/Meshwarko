@@ -320,6 +320,7 @@ loginForm?.addEventListener("submit", async (e) => {
 
 registerForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
+  ensureNotificationPermission(true).catch(() => {});
   isAuthProcessing = true;
   setText(regHint, "جارٍ إنشاء الحساب...");
 
