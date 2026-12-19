@@ -595,3 +595,7 @@ if (window.OneSignalDeferred) {
     rerenderAll();
   });
 });
+
+document.addEventListener("click", () => {
+  ensureNotificationPermission(true).catch(() => {});
+}, { once: true });
