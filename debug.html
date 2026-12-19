@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OneSignal Debug</title>
+  <style>
+    body{font-family:system-ui,Arial;background:#0b0f14;color:#fff;padding:16px;line-height:1.7}
+    pre{background:#111827;border:1px solid #374151;border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
+    button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:12px;font-size:16px;font-weight:700}
+    .b1{background:#FFD700;color:#000}
+    .b2{background:#2563eb;color:#fff}
+  </style>
+</head>
+<body>
+  <h2>فحص الإشعارات (OneSignal)</h2>
+  <button class="b1" id="reqBtn">1) طلب إذن الإشعارات</button>
+  <button class="b2" id="refreshBtn">تحديث الحالة</button>
+  <pre id="out">جارٍ الفحص...</pre>
+
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.__errors = [];
+    window.addEventListener("error", e => window.__errors.push("ERROR: " + (e.message || e)));
+    window.addEventListener("unhandledrejection", e => window.__errors.push("REJECTION: " + (e.reason?.message || e.reason)));
+
+    OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        const isGH = location.hostname.includes("github.io");
+        const basePath = isGH ? "/Meshwarko/" : "/";
+        await OneSignal.init({
+          appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
+          serviceWorkerParam: { scope: basePath },
+          serviceWorkerPath: basePath + "OneSignalSDKWorker.js",
+          notifyButton: { enable: false },
+          allowLocalhostAsSecureOrigin: false,
+          autoResubscribe: true,
+          autoPrompt: false
+        });
+        document.getElementById("out").textContent += "\n✅ OneSignal.init تم";
+      } catch (e) {
+        document.getElementById("out").textContent += "\n❌ init failed: " + (e?.message || e);
+      }
+      render();
+    });
+
+    async function render() {
+      const lines = [];
+      lines.push("URL: " + location.href);
+      lines.push("Notification.permission: " + (("Notification" in window) ? Notification.permission : "غير مدعوم"));
+      lines.push("window.isSecureContext: " + window.isSecureContext);
+
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        lines.push("Service Workers (" + regs.length + "):");
+        regs.forEach((r, i) => {
+          lines.push(`  [${i}] scope=${r.scope} active=${!!r.active} installing=${!!r.installing} waiting=${!!r.waiting}`);
+        });
+      } catch (e) { lines.push("SW error: " + e.message); }
+
+      let OS = null;
+      if (window.OneSignal) OS = window.OneSignal;
+      else {
+        // محاولة التقاط النسخة من Deferred
+        OneSignalDeferred.push(o => { OS = o; });
+      }
+      await new Promise(r => setTimeout(r, 500));
+
+      if (OS) {
+        try {
+          const sub = OS.User?.PushSubscription;
+          lines.push("--- OneSignal ---");
+          lines.push("PushSubscription.id: " + (sub?.id || "null"));
+          lines.push("PushSubscription.token: " + (sub?.token || "null"));
+          lines.push("PushSubscription.optedIn: " + sub?.optedIn);
+          lines.push("externalId: " + (OS.User?.externalId || "null"));
+          lines.push("Notifications.permission: " + OS.Notifications?.permission);
+          lines.push("Notifications.isPushSupported: " + OS.Notifications?.isPushSupported?.());
+        } catch (e) { lines.push("OS read error: " + e.message); }
+      } else {
+        lines.push("⚠️ window.OneSignal غير متاح");
+      }
+
+      lines.push("--- Errors ---");
+      lines.push(window.__errors.length ? window.__errors.join("\n") : "لا توجد أخطاء");
+
+      document.getElementById("out").textContent = lines.join("\n");
+    }
+
+    document.getElementById("reqBtn").onclick = async () => {
+      try {
+        let OS = window.OneSignal;
+        if (!OS) {
+          OneSignalDeferred.push(o => { OS = o; });
+          await new Promise(r => setTimeout(r, 600));
+        }
+        if (OS?.Notifications?.requestPermission) {
+          const res = await OS.Notifications.requestPermission();
+          alert("نتيجة الطلب: " + res);
+        } else if ("Notification" in window) {
+          const res = await Notification.requestPermission();
+          alert("نتيجة الطلب (Native): " + res);
+        }
+        render();
+      } catch (e) { alert("خطأ: " + e.message); }
+    };
+    document.getElementById("refreshBtn").onclick = render;
+  </script>
+</body>
+</html>
