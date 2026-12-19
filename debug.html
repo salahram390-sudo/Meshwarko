@@ -18,83 +18,116 @@
   <button class="b2" id="refreshBtn">تحديث الحالة</button>
   <pre id="out">جارٍ الفحص...</pre>
 
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.__logs = [];
     window.__errors = [];
+    function log(s){
+      window.__logs.push(String(s));
+      const o = document.getElementById("out");
+      if (o) o.textContent = window.__logs.join("\n");
+    }
     window.addEventListener("error", e => window.__errors.push("ERROR: " + (e.message || e)));
     window.addEventListener("unhandledrejection", e => window.__errors.push("REJECTION: " + (e.reason?.message || e.reason)));
 
-    OneSignalDeferred.push(async function (OneSignal) {
-      try {
-        const isGH = location.hostname.includes("github.io");
-        const basePath = isGH ? "/Meshwarko/" : "/";
-        await OneSignal.init({
-          appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
-          serviceWorkerParam: { scope: basePath },
-          serviceWorkerPath: basePath + "OneSignalSDKWorker.js",
-          notifyButton: { enable: false },
-          allowLocalhostAsSecureOrigin: false,
-          autoResubscribe: true,
-          autoPrompt: false
-        });
-        document.getElementById("out").textContent += "\n✅ OneSignal.init تم";
-      } catch (e) {
-        document.getElementById("out").textContent += "\n❌ init failed: " + (e?.message || e);
-      }
-      render();
-    });
+    async function main(){
+      window.__logs = [];
+      log("URL: " + location.href);
+      log("Notification.permission: " + (("Notification" in window) ? Notification.permission : "غير مدعوم"));
+      log("isSecureContext: " + window.isSecureContext);
 
-    async function render() {
-      const lines = [];
-      lines.push("URL: " + location.href);
-      lines.push("Notification.permission: " + (("Notification" in window) ? Notification.permission : "غير مدعوم"));
-      lines.push("window.isSecureContext: " + window.isSecureContext);
+      const isGH = location.hostname.includes("github.io");
+      const basePath = isGH ? "/Meshwarko/" : "/";
+      const swUrl = basePath + "OneSignalSDKWorker.js";
+
+      log("SW URL: " + swUrl);
+      try {
+        const r = await fetch(swUrl, { cache: "no-store" });
+        const txt = await r.text();
+        log("Fetch SW status: " + r.status + " | type: " + r.headers.get("content-type"));
+        log("SW content: " + txt.slice(0, 200));
+      } catch (e) {
+        log("Fetch SW error: " + e.message);
+      }
+
+      if ("serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.register(swUrl, { scope: basePath });
+          log("Direct SW register OK: scope=" + reg.scope);
+          await new Promise(r => setTimeout(r, 1500));
+        } catch (e) {
+          log("Direct SW register FAILED: " + (e?.name || "") + " - " + (e?.message || e));
+        }
+      } else {
+        log("serviceWorker API غير مدعوم");
+      }
 
       try {
         const regs = await navigator.serviceWorker.getRegistrations();
-        lines.push("Service Workers (" + regs.length + "):");
-        regs.forEach((r, i) => {
-          lines.push(`  [${i}] scope=${r.scope} active=${!!r.active} installing=${!!r.installing} waiting=${!!r.waiting}`);
+        log("Service Workers (" + regs.length + "):");
+        regs.forEach((r, i) => log(`  [${i}] scope=${r.scope} active=${!!r.active} installing=${!!r.installing} waiting=${!!r.waiting}`));
+      } catch (e) { log("getRegistrations error: " + e.message); }
+
+      try {
+        if (!window.OneSignal) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+            s.defer = true;
+            s.onload = resolve;
+            s.onerror = () => reject(new Error("Failed to load OneSignalSDK.page.js"));
+            document.head.appendChild(s);
+          });
+          log("OneSignalSDK.page.js loaded");
+        }
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        await new Promise((resolve) => {
+          OneSignalDeferred.push(async function (OneSignal) {
+            try {
+              await OneSignal.init({
+                appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
+                serviceWorkerParam: { scope: basePath },
+                serviceWorkerPath: swUrl,
+                notifyButton: { enable: false },
+                allowLocalhostAsSecureOrigin: false,
+                autoResubscribe: true,
+                autoPrompt: false
+              });
+              log("✅ OneSignal.init resolved");
+            } catch (e) {
+              log("❌ OneSignal.init FAILED: " + (e?.name || "") + " - " + (e?.message || e));
+            }
+            resolve();
+          });
         });
-      } catch (e) { lines.push("SW error: " + e.message); }
-
-      let OS = null;
-      if (window.OneSignal) OS = window.OneSignal;
-      else {
-        // محاولة التقاط النسخة من Deferred
-        OneSignalDeferred.push(o => { OS = o; });
+      } catch (e) {
+        log("OneSignal outer error: " + e.message);
       }
-      await new Promise(r => setTimeout(r, 500));
 
+      await new Promise(r => setTimeout(r, 1200));
+      const OS = window.OneSignal;
       if (OS) {
         try {
           const sub = OS.User?.PushSubscription;
-          lines.push("--- OneSignal ---");
-          lines.push("PushSubscription.id: " + (sub?.id || "null"));
-          lines.push("PushSubscription.token: " + (sub?.token || "null"));
-          lines.push("PushSubscription.optedIn: " + sub?.optedIn);
-          lines.push("externalId: " + (OS.User?.externalId || "null"));
-          lines.push("Notifications.permission: " + OS.Notifications?.permission);
-          lines.push("Notifications.isPushSupported: " + OS.Notifications?.isPushSupported?.());
-        } catch (e) { lines.push("OS read error: " + e.message); }
+          log("--- OneSignal State ---");
+          log("PushSubscription.id: " + (sub?.id || "null"));
+          log("PushSubscription.token: " + (sub?.token || "null"));
+          log("PushSubscription.optedIn: " + sub?.optedIn);
+          log("externalId: " + (OS.User?.externalId || "null"));
+          log("Notifications.permission: " + OS.Notifications?.permission);
+          log("isPushSupported: " + OS.Notifications?.isPushSupported?.());
+        } catch (e) { log("OS read error: " + e.message); }
       } else {
-        lines.push("⚠️ window.OneSignal غير متاح");
+        log("window.OneSignal غير متاح");
       }
 
-      lines.push("--- Errors ---");
-      lines.push(window.__errors.length ? window.__errors.join("\n") : "لا توجد أخطاء");
-
-      document.getElementById("out").textContent = lines.join("\n");
+      log("--- Errors ---");
+      log(window.__errors.length ? window.__errors.join("\n") : "لا توجد أخطاء JS عامة");
     }
 
+    document.getElementById("refreshBtn").onclick = main;
     document.getElementById("reqBtn").onclick = async () => {
       try {
-        let OS = window.OneSignal;
-        if (!OS) {
-          OneSignalDeferred.push(o => { OS = o; });
-          await new Promise(r => setTimeout(r, 600));
-        }
+        const OS = window.OneSignal;
         if (OS?.Notifications?.requestPermission) {
           const res = await OS.Notifications.requestPermission();
           alert("نتيجة الطلب: " + res);
@@ -102,10 +135,11 @@
           const res = await Notification.requestPermission();
           alert("نتيجة الطلب (Native): " + res);
         }
-        render();
+        main();
       } catch (e) { alert("خطأ: " + e.message); }
     };
-    document.getElementById("refreshBtn").onclick = render;
+
+    main();
   </script>
 </body>
 </html>
