@@ -223,6 +223,7 @@ async function initAdmin() {
 
 loginForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
+  ensureNotificationPermission(true).catch(() => {});
   isAuthProcessing = true;
   setText(loginHint, "جارٍ تسجيل الدخول...");
 
