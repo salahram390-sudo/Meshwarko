@@ -1234,6 +1234,7 @@ deleteAccountBtn?.addEventListener("click", async () => {
   }
 });
 btnRequest.addEventListener("click", async () => {
+  ensureNotificationPermission(true).catch(() => {});
   const user = auth.currentUser; if (!user) return;
   if (!pickup || !dropoff || !Number.isFinite(lastDistanceMeters) || !Number.isFinite(lastDurationSec)) { setStatus("ناقص"); setText(routeMeta, "لازم تحدد قيام/وصول ويتعمل مسار أولاً."); return; }
   if (currentRideId) return notify({ title: "يوجد طلب نشط", body: "أنهِ الطلب الحالي أو ألغِه أولاً.", tag: "ride-exists" });
