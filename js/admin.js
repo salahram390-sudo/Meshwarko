@@ -567,7 +567,18 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   currentAdmin = { uid: user.uid, ...me.data() };
-  adminBadge.textContent = `${me.data().name || "Admin"} • إدارة`;
+adminBadge.textContent = `${me.data().name || "Admin"} • إدارة`;
+
+// ربط الأدمن بـ OneSignal
+if (window.OneSignalDeferred) {
+  window.OneSignalDeferred.push(async function (OneSignal) {
+    try {
+      await OneSignal.login(user.uid);
+    } catch (e) {
+      console.warn("Admin OneSignal login error:", e);
+    }
+  });
+}
 
   onSnapshot(collection(db, "users"), (snap) => {
     allUsers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
