@@ -560,20 +560,49 @@ function canUseDriverOnlineRow(d) {
 async function findNearestDriversMeta({ governorate, center, vehicleType, pickupPoint, limit = 8 }) {
   try {
     const snap = await getDocs(query(collection(db, "driversOnline"), where("governorate", "==", governorate), where("center", "==", center)));
-    const rows = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
+    let rows = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
       .filter((d) => canUseDriverOnlineRow(d))
       .filter((d) => !vehicleType || !d.vehicleType || d.vehicleType === vehicleType)
       .map((d) => ({ uid: d.uid, distanceToPickupM: Math.round(haversineMeters({ lat: d.lat, lon: d.lon }, pickupPoint)), vehicleType: d.vehicleType || null, lastSeenMs: Number(d.lastSeenMs || 0) }))
       .filter((d) => Number.isFinite(d.distanceToPickupM))
-      .sort((a, b) => a.distanceToPickupM - b.distanceToPickupM)
-      .filter((d, index) => index < limit && d.distanceToPickupM <= NEARBY_DRIVER_RADIUS_M);
-    return { nearestDriverId: rows[0]?.uid || null, nearestDriverIds: rows.map((d) => d.uid), nearestDrivers: rows };
+      .sort((a, b) => a.distanceToPickupM - b.distanceToPickupM);
+
+    // احتياطي: جلب السائقين من users لو الـ heartbeat واقف (شاشة مقفولة / تطبيق في الخلفية)
+    if (rows.length < 3) {
+      try {
+        const uSnap = await getDocs(query(collection(db, "users"), where("role", "==", "driver")));
+        const existing = new Set(rows.map(r => r.uid));
+        uSnap.docs.forEach((docSnap) => {
+          const u = docSnap.data();
+          if (!u || u.status === "blocked") return;
+          if (existing.has(docSnap.id)) return;
+          if (u.governorate && u.governorate !== governorate) return;
+          if (u.center && u.center !== center) return;
+          if (vehicleType && u.vehicleType && u.vehicleType !== vehicleType) return;
+          rows.push({
+            uid: docSnap.id,
+            distanceToPickupM: 99999,
+            vehicleType: u.vehicleType || null,
+            lastSeenMs: 0
+          });
+          existing.add(docSnap.id);
+        });
+      } catch (e2) {
+        console.warn("users drivers fallback failed", e2);
+      }
+    }
+
+    const finalRows = rows.slice(0, Math.max(limit, 20));
+    return {
+      nearestDriverId: finalRows[0]?.uid || null,
+      nearestDriverIds: finalRows.map((d) => d.uid),
+      nearestDrivers: finalRows
+    };
   } catch (e) {
     console.warn("findNearestDriversMeta failed", e);
     return { nearestDriverId: null, nearestDriverIds: [], nearestDrivers: [] };
   }
 }
-
 function updatePriceUI() {
   let price = clampPrice(priceSlider.value);
   setText(priceValue, moneyEGP(price));
