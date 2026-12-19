@@ -1466,5 +1466,5 @@ window.addEventListener("beforeunload", () => {
   requestSoundActive = false;
   stopLiveTracking();
   stopDriverHeartbeat();
-  cleanupDriverOnline();
+  // لا نحذف driversOnline هنا حتى لا يفقد السائق إشعارات الطلبات عند قفل الشاشة أو الخلفية
 });
