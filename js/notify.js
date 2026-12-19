@@ -3,14 +3,25 @@ import { $, escapeHtml } from "./utils.js";
 let requestLoopAudio = null;
 
 export async function ensureNotificationPermission(ask = true) {
-  if (!("Notification" in window)) return "unsupported";
-  if (Notification.permission === "granted") return "granted";
-  if (!ask) return Notification.permission;
   try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      return "granted";
+    }
+    if (!ask) {
+      return ("Notification" in window) ? Notification.permission : "unsupported";
+    }
+
+    if (window.OneSignal && window.OneSignal.Notifications &&
+        typeof window.OneSignal.Notifications.requestPermission === "function") {
+      const ok = await window.OneSignal.Notifications.requestPermission();
+      return ok ? "granted" : "denied";
+    }
+
+    if (!("Notification" in window)) return "unsupported";
     const res = await Notification.requestPermission();
     return res;
   } catch {
-    return Notification.permission;
+    return ("Notification" in window) ? Notification.permission : "unsupported";
   }
 }
 
