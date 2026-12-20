@@ -1419,7 +1419,7 @@ onAuthStateChanged(auth, async (user) => {
 
 if (!user) {
   localStorage.removeItem("lastAppPage");
-  document.documentElement.style.visibility = "visible";
+  localStorage.removeItem("lastRole");
   location.href = "./index.html";
   return;
 }
