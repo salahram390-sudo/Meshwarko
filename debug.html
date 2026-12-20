@@ -44,7 +44,7 @@
         const r = await fetch(swUrl, { cache: "no-store" });
         const txt = await r.text();
         log("Fetch SW status: " + r.status + " | type: " + r.headers.get("content-type"));
-        log("SW content: " + txt.slice(0, 200));
+        log("SW content: " + txt.slice(0, 120));
       } catch (e) {
         log("Fetch SW error: " + e.message);
       }
