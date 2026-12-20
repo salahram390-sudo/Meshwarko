@@ -12,19 +12,6 @@
     document.documentElement.style.visibility = "hidden";
   </script>
 
-  <script>
-    try {
-      var role = localStorage.getItem("lastRole");
-      if (role === "driver") {
-        window.location.replace("./driver.html");
-      } else if (role === "passenger") {
-        window.location.replace("./passenger.html");
-      } else if (role === "admin") {
-        window.location.replace("./admin.html");
-      }
-    } catch (_) {}
-  </script>
-
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
