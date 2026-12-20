@@ -553,9 +553,11 @@ function rerenderAll() {
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    location.href = "./index.html";
-    return;
-  }
+  localStorage.removeItem("lastAppPage");
+  localStorage.removeItem("lastRole");
+  location.href = "./index.html";
+  return;
+}
 
   await ensureNotificationPermission(true);
 
