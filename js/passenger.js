@@ -1491,11 +1491,12 @@ $("#switchDriverSave")?.addEventListener("click", async () => {
   } catch (e) { console.error("SWITCH DRIVER ERROR:", e); hint.textContent = e?.message || "حدث خطأ أثناء التحويل"; }
 });
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) {
-    localStorage.removeItem("lastAppPage");
-    location.href = "./index.html";
-    return;
+if (!user) {
+  localStorage.removeItem("lastAppPage");
+  localStorage.removeItem("lastRole");
+  location.href = "./index.html";
+  return;
+}
   }
   document.documentElement.style.visibility = "visible";
   await initFirebaseMessaging(user.uid);
