@@ -405,6 +405,8 @@ registerForm?.addEventListener("submit", async (e) => {
 });
 
 btnLogout?.addEventListener("click", async () => {
+  localStorage.removeItem("lastRole");
+  localStorage.removeItem("lastAppPage");
   await signOut(auth);
 });
 
