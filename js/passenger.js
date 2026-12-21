@@ -196,6 +196,7 @@ const passengerAccountBackdrop = $("#passengerAccountBackdrop");
 const passengerAccountInfo = $("#passengerAccountInfo");
 const deleteAccountBtn = $("#deleteAccountBtn");
 const map = createMap("map", { center: [26.56, 31.70], zoom: 13 });
+setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 800);
 const routeLayerRef = { current: null };
 const driverRouteLayerRef = { current: null };
 const driverMarkers = new Map();
