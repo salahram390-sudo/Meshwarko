@@ -16,6 +16,7 @@ import { loadEgyptAdmin, fillSelect, renderVehicleGrid } from "./admin_data.js";
 import { ensureNotificationPermission } from "./notify.js";
 
 let isAuthProcessing = false;
+let isRedirecting = false;
 
 // دالة ذكية: لو المدخل أرقام، بتحولها لإيميل وهمي، ولو إيميل بتسيبه زي ما هو
 function formatEmailOrPhone(input) {
