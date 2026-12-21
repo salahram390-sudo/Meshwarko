@@ -1496,7 +1496,6 @@ if (!user) {
   localStorage.removeItem("lastRole");
   location.href = "./index.html";
   return;
-}
   }
   document.documentElement.style.visibility = "visible";
   await initFirebaseMessaging(user.uid);
