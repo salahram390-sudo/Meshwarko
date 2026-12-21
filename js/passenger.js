@@ -1490,7 +1490,7 @@ $("#switchDriverSave")?.addEventListener("click", async () => {
     location.href = "./driver.html?ts=" + Date.now();
   } catch (e) { console.error("SWITCH DRIVER ERROR:", e); hint.textContent = e?.message || "حدث خطأ أثناء التحويل"; }
 });
-
+onAuthStateChanged(auth, async (user) => {
 if (!user) {
   localStorage.removeItem("lastAppPage");
   localStorage.removeItem("lastRole");
