@@ -3,72 +3,116 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>OneSignal Debug</title>
+  <title>OneSignal & Network Debug</title>
   <style>
-    body{font-family:system-ui,Arial;background:#0b0f14;color:#fff;padding:16px;line-height:1.7}
-    pre{background:#111827;border:1px solid #374151;border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
-    button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:12px;font-size:16px;font-weight:700}
+    body{font-family:system-ui,Arial;background:#0b0f14;color:#fff;padding:14px;line-height:1.6}
+    pre{background:#111827;border:1px solid #374151;border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:12px;direction:ltr;text-align:left}
+    button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:10px;font-size:15px;font-weight:700}
     .b1{background:#FFD700;color:#000}
     .b2{background:#2563eb;color:#fff}
+    .b3{background:#16a34a;color:#fff}
+    .b4{background:#dc2626;color:#fff}
   </style>
 </head>
 <body>
-  <h2>فحص الإشعارات (OneSignal)</h2>
-  <button class="b1" id="reqBtn">1) طلب إذن الإشعارات</button>
-  <button class="b2" id="refreshBtn">تحديث الحالة</button>
+  <h2>فحص التطبيق (شبكة + OneSignal)</h2>
+
+  <button class="b1" id="netBtn">1) فحص الشبكة والروابط</button>
+  <button class="b2" id="osBtn">2) طلب إذن + فحص OneSignal</button>
+  <button class="b3" id="refreshBtn">تحديث الحالة</button>
+  <button class="b4" id="clearBtn">مسح localStorage (lastRole / lastAppPage)</button>
+
   <pre id="out">جارٍ الفحص...</pre>
 
   <script>
     window.__logs = [];
     window.__errors = [];
+
     function log(s){
       window.__logs.push(String(s));
       const o = document.getElementById("out");
       if (o) o.textContent = window.__logs.join("\n");
     }
+
     window.addEventListener("error", e => window.__errors.push("ERROR: " + (e.message || e)));
     window.addEventListener("unhandledrejection", e => window.__errors.push("REJECTION: " + (e.reason?.message || e.reason)));
 
-    async function main(){
-      window.__logs = [];
+    async function fetchWithTimeout(url, opts = {}, ms = 6000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const r = await fetch(url, { ...opts, signal: ctrl.signal, cache: "no-store" });
+        clearTimeout(t);
+        return { ok: r.ok, status: r.status, type: r.type };
+      } catch (e) {
+        clearTimeout(t);
+        return { ok: false, error: e.name + ": " + e.message };
+      }
+    }
+
+    async function checkNetwork(){
+      log("=== فحص الشبكة ===");
+      log("navigator.onLine: " + navigator.onLine);
       log("URL: " + location.href);
+
+      const targets = [
+        ["Firebase Auth", "https://identitytoolkit.googleapis.com/"],
+        ["Firestore", "https://firestore.googleapis.com/"],
+        ["OneSignal CDN", "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"],
+        ["OneSignal SW", "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js"],
+        ["Leaflet unpkg", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"],
+        ["Leaflet cdnjs", "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"],
+        ["OSM Tiles", "https://tile.openstreetmap.org/0/0/0.png"],
+        ["Nominatim", "https://nominatim.openstreetmap.org/status"],
+        ["OSRM Router", "https://router.project-osrm.org/route/v1/driving/31.7,26.56;31.8,26.56?overview=false"],
+        ["Cloudflare Worker", "https://meshwarko-push.salahram390.workers.dev/"],
+        ["Eruda CDN", "https://cdn.jsdelivr.net/npm/eruda"]
+      ];
+
+      for (const [name, url] of targets) {
+        const res = await fetchWithTimeout(url, { mode: "no-cors" }, 6000);
+        if (res.error) log(`❌ ${name}: ${res.error}`);
+        else log(`✅ ${name}: status=${res.status} type=${res.type}`);
+      }
+    }
+
+    async function checkOneSignalAndSW(){
+      window.__logs = [];
+      log("=== فحص OneSignal و SW ===");
       log("Notification.permission: " + (("Notification" in window) ? Notification.permission : "غير مدعوم"));
       log("isSecureContext: " + window.isSecureContext);
+
+      try {
+        log("localStorage.lastRole: " + localStorage.getItem("lastRole"));
+        log("localStorage.lastAppPage: " + localStorage.getItem("lastAppPage"));
+      } catch(e){ log("localStorage error: " + e.message); }
 
       const isGH = location.hostname.includes("github.io");
       const basePath = isGH ? "/Meshwarko/" : "/";
       const swUrl = basePath + "OneSignalSDKWorker.js";
 
       log("SW URL: " + swUrl);
-      try {
-        const r = await fetch(swUrl, { cache: "no-store" });
-        const txt = await r.text();
-        log("Fetch SW status: " + r.status + " | type: " + r.headers.get("content-type"));
-        log("SW content: " + txt.slice(0, 120));
-      } catch (e) {
-        log("Fetch SW error: " + e.message);
-      }
+      const swFetch = await fetchWithTimeout(swUrl);
+      log("Fetch SW: " + JSON.stringify(swFetch));
 
       if ("serviceWorker" in navigator) {
         try {
           const reg = await navigator.serviceWorker.register(swUrl, { scope: basePath });
-          log("Direct SW register OK: scope=" + reg.scope);
-          await new Promise(r => setTimeout(r, 1500));
+          log("Direct SW register OK: " + reg.scope);
+          await new Promise(r => setTimeout(r, 1200));
         } catch (e) {
           log("Direct SW register FAILED: " + (e?.name || "") + " - " + (e?.message || e));
         }
-      } else {
-        log("serviceWorker API غير مدعوم");
       }
 
       try {
         const regs = await navigator.serviceWorker.getRegistrations();
         log("Service Workers (" + regs.length + "):");
-        regs.forEach((r, i) => log(`  [${i}] scope=${r.scope} active=${!!r.active} installing=${!!r.installing} waiting=${!!r.waiting}`));
+        regs.forEach((r, i) => log(`  [${i}] scope=${r.scope} active=${!!r.active} waiting=${!!r.waiting}`));
       } catch (e) { log("getRegistrations error: " + e.message); }
 
-      try {
-        if (!window.OneSignal) {
+      if (!window.OneSignal) {
+        try {
           await new Promise((resolve, reject) => {
             const s = document.createElement("script");
             s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
@@ -78,71 +122,89 @@
             document.head.appendChild(s);
           });
           log("OneSignalSDK.page.js loaded");
+        } catch (e) {
+          log("OneSignal script load FAILED: " + e.message);
         }
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        await new Promise((resolve) => {
-          OneSignalDeferred.push(async function (OneSignal) {
-            try {
-              await OneSignal.init({
-                appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
-                serviceWorkerParam: { scope: basePath },
-                serviceWorkerPath: swUrl,
-                serviceWorkerOverrideForTypical: true,
-                notifyButton: { enable: false },
-                allowLocalhostAsSecureOrigin: false,
-                autoResubscribe: true,
-                autoPrompt: false
-              });
-              log("✅ OneSignal.init resolved");
-            } catch (e) {
-              log("❌ OneSignal.init FAILED: " + (e?.name || "") + " - " + (e?.message || e));
-            }
-            resolve();
-          });
-        });
-      } catch (e) {
-        log("OneSignal outer error: " + e.message);
       }
 
-      await new Promise(r => setTimeout(r, 1200));
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      await new Promise((resolve) => {
+        OneSignalDeferred.push(async function (OneSignal) {
+          try {
+            await OneSignal.init({
+              appId: "e4c91cce-d41e-4553-8de6-f7a9651a1a76",
+              serviceWorkerParam: { scope: basePath },
+              serviceWorkerPath: swUrl,
+              serviceWorkerOverrideForTypical: true,
+              notifyButton: { enable: false },
+              allowLocalhostAsSecureOrigin: false,
+              autoResubscribe: true,
+              autoPrompt: false
+            });
+            log("✅ OneSignal.init resolved");
+          } catch (e) {
+            log("OneSignal.init info/error: " + (e?.name || "") + " - " + (e?.message || e));
+          }
+          resolve();
+        });
+      });
+
+      await new Promise(r => setTimeout(r, 1000));
       const OS = window.OneSignal;
       if (OS) {
         try {
           const sub = OS.User?.PushSubscription;
           log("--- OneSignal State ---");
           log("PushSubscription.id: " + (sub?.id || "null"));
-          log("PushSubscription.token: " + (sub?.token || "null"));
-          log("PushSubscription.optedIn: " + sub?.optedIn);
+          log("optedIn: " + sub?.optedIn);
           log("externalId: " + (OS.User?.externalId || "null"));
           log("Notifications.permission: " + OS.Notifications?.permission);
-          log("isPushSupported: " + OS.Notifications?.isPushSupported?.());
         } catch (e) { log("OS read error: " + e.message); }
-      } else {
-        log("window.OneSignal غير متاح");
       }
 
       log("--- Errors ---");
       log(window.__errors.length ? window.__errors.join("\n") : "لا توجد أخطاء JS عامة");
     }
 
-    document.getElementById("refreshBtn").onclick = main;
-    document.getElementById("reqBtn").onclick = async () => {
+    document.getElementById("netBtn").onclick = async () => {
+      window.__logs = [];
+      await checkNetwork();
+    };
+
+    document.getElementById("osBtn").onclick = async () => {
       try {
         const OS = window.OneSignal;
         if (OS?.Notifications?.requestPermission) {
           const res = await OS.Notifications.requestPermission();
-          alert("نتيجة الطلب: " + res);
+          alert("نتيجة طلب الإذن: " + res);
         } else if ("Notification" in window) {
           const res = await Notification.requestPermission();
-          alert("نتيجة الطلب (Native): " + res);
+          alert("نتيجة طلب الإذن: " + res);
         }
-        main();
+      } catch (e) { alert("خطأ في طلب الإذن: " + e.message); }
+      await checkOneSignalAndSW();
+    };
+
+    document.getElementById("refreshBtn").onclick = checkOneSignalAndSW;
+
+    document.getElementById("clearBtn").onclick = () => {
+      try {
+        localStorage.removeItem("lastRole");
+        localStorage.removeItem("lastAppPage");
+        alert("تم مسح lastRole و lastAppPage");
+        checkOneSignalAndSW();
       } catch (e) { alert("خطأ: " + e.message); }
     };
 
-    main();
+    // تشغيل تلقائي عند الفتح
+    (async () => {
+      await checkNetwork();
+      await checkOneSignalAndSW();
+    })();
   </script>
+
+  <!-- Eruda: Console + Network على الموبايل -->
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-<script>eruda.init();</script>
+  <script>eruda.init();</script>
 </body>
 </html>
