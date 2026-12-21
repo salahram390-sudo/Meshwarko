@@ -432,6 +432,12 @@ async function redirectLoggedUser(user) {
   location.replace(`./${targetPage}`);
 }
 
+function safeRedirect(targetPage) {
+  if (isRedirecting) return;
+  isRedirecting = true;
+  location.replace(`./${targetPage}`);
+}
+
 function getSafeTargetPage(profile) {
   const rolePage =
     profile?.role === "admin"
