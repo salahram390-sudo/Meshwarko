@@ -457,6 +457,7 @@ function getSafeTargetPage(profile) {
 
 onAuthStateChanged(auth, async (user) => {
   if (isAuthProcessing) return;
+  if (isRedirecting) return;
 
   const appRootEl = document.getElementById("appRoot");
   if (appRootEl) appRootEl.classList.remove("app-hidden");
