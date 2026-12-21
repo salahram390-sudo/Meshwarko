@@ -491,9 +491,9 @@ onAuthStateChanged(auth, async (user) => {
       const targetPage = getSafeTargetPage(profile);
 
       if (currentPage === "index.html" || currentPage === "" || currentPage === "Meshwarko") {
-        location.replace(`./${targetPage}`);
-        return;
-      }
+  safeRedirect(targetPage);
+  return;
+}
 
       try {
         await ensureNotificationPermission(true);
