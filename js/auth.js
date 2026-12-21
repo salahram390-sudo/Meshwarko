@@ -429,7 +429,7 @@ async function redirectLoggedUser(user) {
   }
 
   const targetPage = getSafeTargetPage(profile);
-  location.replace(`./${targetPage}`);
+safeRedirect(targetPage);
 }
 
 function safeRedirect(targetPage) {
