@@ -439,12 +439,10 @@ function safeRedirect(targetPage) {
 }
 
 function getSafeTargetPage(profile) {
-  const rolePage =
-    profile?.role === "admin"
-      ? "admin.html"
-      : profile?.role === "driver"
-        ? "driver.html"
-        : "passenger.html";
+  if (profile?.role === "admin") return "admin.html";
+  if (profile?.role === "driver") return "driver.html";
+  return "passenger.html";
+}
 
   const lastPage = localStorage.getItem("lastAppPage") || "";
 
