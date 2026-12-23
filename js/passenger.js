@@ -1556,6 +1556,11 @@ if (!user) {
     location.href = "./admin.html";
     return;
   }
+  if (myData.role === "driver") {
+  localStorage.removeItem("lastAppPage");
+  location.href = "./driver.html";
+  return;
+}
   if (myData.status === "blocked") { await signOut(auth); alert("هذا الحساب محظور من الإدارة."); location.href = "./index.html"; return; }
   setText(meBadge, `${myData.name || "مستخدم"} • راكب`);
   if (myData.vehicleType) passengerVehicle = myData.vehicleType;
