@@ -1425,18 +1425,27 @@ if (!user) {
 }
 
   const me = await getDoc(doc(db, "users", user.uid));
-  if (!me.exists() || me.data().role !== "driver") {
-    localStorage.removeItem("lastAppPage");
-    location.href = "./passenger.html";
-    return;
-  }
 
-  myUser = { uid: user.uid, ...me.data() };
+if (!me.exists()) {
+  await signOut(auth);
+  location.href = "./index.html";
+  return;
+}
 
-  if (myUser.role === "admin") {
-    location.href = "./admin.html";
-    return;
-  }
+const role = me.data().role;
+
+if (role === "admin") {
+  location.href = "./admin.html";
+  return;
+}
+
+if (role !== "driver") {
+  localStorage.removeItem("lastAppPage");
+  location.href = "./passenger.html";
+  return;
+}
+
+myUser = { uid: user.uid, ...me.data() };
   if (myUser.status === "blocked") {
     await signOut(auth);
     alert("هذا الحساب محظور من الإدارة.");
