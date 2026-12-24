@@ -444,15 +444,6 @@ function getSafeTargetPage(profile) {
   return "passenger.html";
 }
 
-  const lastPage = localStorage.getItem("lastAppPage") || "";
-
-  if (profile?.role === "admin" && lastPage === "admin.html") return "admin.html";
-  if (profile?.role === "driver" && lastPage === "driver.html") return "driver.html";
-  if (profile?.role === "passenger" && lastPage === "passenger.html") return "passenger.html";
-
-  return rolePage;
-}
-
 onAuthStateChanged(auth, async (user) => {
   if (isAuthProcessing) return;
   if (isRedirecting) return;
