@@ -8,12 +8,10 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./assets/styles.css" />
 
-  <script>
-  if (!location.search.includes("debug=1")) {
-    document.documentElement.style.visibility = "hidden";
-  }
+<script>
+  document.documentElement.style.visibility = "hidden";
 </script>
-
+  
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -253,7 +251,5 @@
       document.documentElement.style.visibility = "visible";
     }, 2000);
   </script>
-  <script src="https://unpkg.com/eruda"></script>
-<script>eruda.init();</script>
 </body>
 </html>
