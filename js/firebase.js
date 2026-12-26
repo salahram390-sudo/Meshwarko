@@ -84,29 +84,25 @@ export async function initFirebaseMessaging(uid) {
     }
   };
 
-  // طلب التوكن من التطبيق الأصلي
+  // 1. الاستماع لحدث FlutterFcmToken
+  window.addEventListener("FlutterFcmToken", (event) => {
+    const token = event.detail?.token || event.detail || window.FlutterFcm;
+    if (token) saveToken(String(token));
+  });
+
+  // 2. قراءة المتغير العام فوراً
+  if (window.FlutterFcm) {
+    saveToken(String(window.FlutterFcm));
+  }
+
+  // 3. طلب التوكن بشكل صريح من التطبيق الأصلي
   try {
     if (window.FlutterWebView?.postMessage) {
       window.FlutterWebView.postMessage(JSON.stringify({ type: "getFcmToken" }));
     }
   } catch (_) {}
 
-  // انتظار التوكن (مع مهلة 10 ثوانٍ)
-  let token = window.__fcmToken;
-  if (!token) {
-    token = await Promise.race([
-      window.__fcmTokenPromise,
-      new Promise((resolve) => setTimeout(() => resolve(null), 10000))
-    ]);
-  }
-
-  if (token) {
-    await saveToken(token);
-  } else {
-    console.warn("⚠️ لم يتم استلام توكن FCM خلال 10 ثوانٍ");
-  }
-
-  // حفظ التشخيص
+  // 4. التشخيص
   const debug = {
     hasNativeBridge: !!window.NativeBridge,
     hasFlutterWebView: !!window.FlutterWebView,
@@ -116,7 +112,7 @@ export async function initFirebaseMessaging(uid) {
     appInfo: null,
     bgRunning: null,
     flutterFcm: !!window.FlutterFcm,
-    tokenReceived: !!token,
+    tokenReceived: false,
   };
 
   try {
@@ -126,10 +122,15 @@ export async function initFirebaseMessaging(uid) {
       try { debug.deviceInfo = await window.NativeBridge.getDeviceInfo?.(); } catch (_) {}
       try { debug.appInfo = await window.NativeBridge.getAppInfo?.(); } catch (_) {}
       try { debug.bgRunning = await window.NativeBridge.isBackgroundServiceRunning?.(); } catch (_) {}
-      try { await window.NativeBridge.requestNotificationPermission?.(); } catch (_) {}
-      try { await window.NativeBridge.startBackgroundService?.(); } catch (_) {}
     }
   } catch (_) {}
+
+  // محاولة أخيرة: انتظار قصير ثم إعادة المحاولة
+  await new Promise(r => setTimeout(r, 3000));
+  if (window.FlutterFcm) {
+    await saveToken(String(window.FlutterFcm));
+    debug.tokenReceived = true;
+  }
 
   try {
     await updateDoc(doc(db, "users", uid), {
@@ -140,5 +141,5 @@ export async function initFirebaseMessaging(uid) {
     console.warn("bridgeDebug save err:", e?.message);
   }
 
-  return token;
+  return null;
 }
