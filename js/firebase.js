@@ -71,39 +71,29 @@ window.__fcmTokenPromise = window.__fcmTokenPromise || new Promise((resolve) => 
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
-  const saveToken = async (token) => {
-    if (!token || typeof token !== "string" || token.length < 20) return;
-    await updateDoc(doc(db, "users", uid), {
-      fcmToken: token,
-      fcmUpdatedAt: serverTimestamp()
-    });
+  const debug = {
+    hasNativeBridge: !!window.NativeBridge,
+    notifEnabled: null,
+    notifPermState: null,
+    appInfo: null,
   };
 
-  // محاولة الحصول على التوكن من أداة Website 2 APK Builder
-  let token = null;
   try {
-    if (window.Website2APK && typeof window.Website2APK.getFirebaseDeviceToken === "function") {
-      token = window.Website2APK.getFirebaseDeviceToken();
+    if (window.NativeBridge) {
+      try { debug.notifEnabled = await window.NativeBridge.areNotificationsEnabled?.(); } catch (_) {}
+      try { debug.notifPermState = await window.NativeBridge.getNotificationPermissionState?.(); } catch (_) {}
+      try { debug.appInfo = await window.NativeBridge.getAppInfo?.(); } catch (_) {}
+      try { await window.NativeBridge.requestNotificationPermission?.(); } catch (_) {}
+      try { await window.NativeBridge.startBackgroundService?.(); } catch (_) {}
     }
-  } catch (e) {
-    console.warn("Website2APK token error:", e);
-  }
+  } catch (_) {}
 
-  if (token) {
-    await saveToken(token);
-  } else {
-    console.warn("لم يتم العثور على توكن من Website2APK");
-  }
-
-  // حفظ التشخيص
   try {
     await updateDoc(doc(db, "users", uid), {
-      bridgeDebug: JSON.stringify({
-        hasWebsite2APK: !!window.Website2APK,
-        tokenReceived: !!token
-      }).slice(0, 1500)
+      bridgeDebug: JSON.stringify(debug).slice(0, 1500),
+      fcmUpdatedAt: serverTimestamp()
     });
   } catch (_) {}
 
-  return token;
+  return null;
 }
