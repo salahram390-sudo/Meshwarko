@@ -1,43 +1,3 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import {
-  initializeFirestore, getFirestore, doc, updateDoc, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-import { getAuth, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBY72SkEi6HX4R9fSYAQhnYCLVbPu-W4Ko",
-  authDomain: "meshwarkomm.firebaseapp.com",
-  projectId: "meshwarkomm",
-  storageBucket: "meshwarkomm.firebasestorage.app",
-  messagingSenderId: "889669815551",
-  appId: "1:889669815551:web:b47e9dcf775e4c1eff10ca",
-  measurementId: "G-SDWD0EMRRF",
-};
-
-export const app = initializeApp(firebaseConfig);
-
-let db;
-try {
-  db = initializeFirestore(app, {
-    experimentalAutoDetectLongPolling: true,
-    useFetchStreams: false,
-  });
-} catch (_) {
-  db = getFirestore(app);
-}
-
-export const auth = getAuth(app);
-
-setPersistence(auth, browserLocalPersistence).catch((err) => {
-  console.warn("Auth persistence warning:", err?.message || err);
-});
-
-export { db };
-
-window.__auth = auth;
-window.__db = db;
-
-// ================= FCM Native (WebToApp) =================
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
@@ -54,30 +14,34 @@ export async function initFirebaseMessaging(uid) {
     }
   };
 
-  // 1) لو WebToApp بينده دالة مباشرة على window
-  window.onFCMToken = async (t) => {
-    if (t) await saveToken(String(t));
-  };
-  window.onFcmToken = window.onFCMToken;
-
-  // 2) استقبال حدث FlutterFcmToken
+  // 1. الاستماع لحدث FlutterFcmToken
   window.addEventListener("FlutterFcmToken", (event) => {
     const token = event.detail?.token || event.detail || window.FlutterFcm;
     if (token) saveToken(String(token));
   });
 
-  // 3) لو التوكن متاح مباشرة في المتغيرات العامة
-  if (window.FlutterFcm) saveToken(String(window.FlutterFcm));
-  if (window.fcmToken) saveToken(String(window.fcmToken));
+  // 2. قراءة المتغير العام FlutterFcm فورًا
+  if (window.FlutterFcm) {
+    saveToken(String(window.FlutterFcm));
+  }
 
-  // 4) التشخيص + طلب الإذن + تشغيل خدمة الخلفية
+  // 3. طلب التوكن من التطبيق الأصلي
+  try {
+    if (window.FlutterWebView?.postMessage) {
+      window.FlutterWebView.postMessage(JSON.stringify({ type: "getFcmToken" }));
+    }
+  } catch (_) {}
+
+  // 4. التشخيص
   const debug = {
     hasNativeBridge: !!window.NativeBridge,
+    hasFlutterWebView: !!window.FlutterWebView,
     notifEnabled: null,
     notifPermState: null,
     deviceInfo: null,
     appInfo: null,
     bgRunning: null,
+    flutterFcm: !!window.FlutterFcm,
   };
 
   try {
