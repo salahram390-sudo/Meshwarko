@@ -37,9 +37,40 @@ export { db };
 window.__auth = auth;
 window.__db = db;
 
+// ================= FCM Native (WebToApp) =================
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
+  const saveToken = async (token) => {
+    if (!token || typeof token !== "string" || token.length < 20) return;
+    try {
+      await updateDoc(doc(db, "users", uid), {
+        fcmToken: token,
+        fcmUpdatedAt: serverTimestamp()
+      });
+      console.log("✅ FCM Token saved:", token);
+    } catch (e) {
+      console.warn("saveToken error:", e?.message);
+    }
+  };
+
+  // 1) لو WebToApp بينده دالة مباشرة على window
+  window.onFCMToken = async (t) => {
+    if (t) await saveToken(String(t));
+  };
+  window.onFcmToken = window.onFCMToken;
+
+  // 2) استقبال حدث FlutterFcmToken
+  window.addEventListener("FlutterFcmToken", (event) => {
+    const token = event.detail?.token || event.detail || window.FlutterFcm;
+    if (token) saveToken(String(token));
+  });
+
+  // 3) لو التوكن متاح مباشرة في المتغيرات العامة
+  if (window.FlutterFcm) saveToken(String(window.FlutterFcm));
+  if (window.fcmToken) saveToken(String(window.fcmToken));
+
+  // 4) التشخيص + طلب الإذن + تشغيل خدمة الخلفية
   const debug = {
     hasNativeBridge: !!window.NativeBridge,
     notifEnabled: null,
