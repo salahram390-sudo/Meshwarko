@@ -100,14 +100,19 @@ export async function initFirebaseMessaging(uid) {
   // ربط المستخدم بـ OneSignal
   linkOneSignalUser(uid);
 
-  const debug = {
-    hasNativeBridge: !!window.NativeBridge,
-    hasWebToApk: !!window.WebToApk,
-    hasWebToApkKeys: window.WebToApk ? Object.keys(window.WebToApk) : [],
-    notifEnabled: null,
-    notifPermState: null,
-    appInfo: null,
-  };
+  const allKeys = window.WebToApk ? Object.keys(window.WebToApk) : [];
+const importantKeys = allKeys.filter(k =>
+  /push|notif|one|signal|fcm|token|user|login|external|subscr|perm|firebase/i.test(k)
+);
+
+const debug = {
+  hasNativeBridge: !!window.NativeBridge,
+  hasWebToApk: !!window.WebToApk,
+  importantKeys: importantKeys,
+  notifEnabled: null,
+  notifPermState: null,
+  appInfo: null,
+};
 
   try {
     if (window.NativeBridge) {
