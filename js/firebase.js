@@ -126,7 +126,7 @@ const debug = {
 
   try {
     await updateDoc(doc(db, "users", uid), {
-      bridgeDebug: JSON.stringify(debug).slice(0, 1500),
+      bridgeDebug: JSON.stringify(debug),
       fcmUpdatedAt: serverTimestamp()
     });
   } catch (_) {}
