@@ -68,11 +68,42 @@ window.__fcmTokenPromise = window.__fcmTokenPromise || new Promise((resolve) => 
   }, 500);
 });
 
+function linkOneSignalUser(uid) {
+  try {
+    // 1) جسر تطبيق AppMint / WebToApk
+    if (window.WebToApk) {
+      if (typeof window.WebToApk.setOneSignalUser === "function") {
+        window.WebToApk.setOneSignalUser(uid);
+        console.log("✅ WebToApk OneSignal user linked:", uid);
+      }
+      if (typeof window.WebToApk.setPushUser === "function") {
+        window.WebToApk.setPushUser(uid);
+        console.log("✅ WebToApk Push user linked:", uid);
+      }
+    }
+
+    // 2) احتياطي لو OneSignal Web موجود
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        if (OneSignal?.login) await OneSignal.login(uid);
+      } catch (_) {}
+    });
+  } catch (e) {
+    console.warn("OneSignal link error:", e);
+  }
+}
+
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
+  // ربط المستخدم بـ OneSignal
+  linkOneSignalUser(uid);
+
   const debug = {
     hasNativeBridge: !!window.NativeBridge,
+    hasWebToApk: !!window.WebToApk,
+    hasWebToApkKeys: window.WebToApk ? Object.keys(window.WebToApk) : [],
     notifEnabled: null,
     notifPermState: null,
     appInfo: null,
