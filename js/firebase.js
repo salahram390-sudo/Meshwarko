@@ -97,26 +97,25 @@ function linkOneSignalUser(uid) {
 function linkPushUser(uid, debug) {
   if (!window.WebToApk) return;
 
-  try {
-    if (typeof window.WebToApk.requestNotificationPermission === "function") {
-      window.WebToApk.requestNotificationPermission();
-    }
-    if (typeof window.WebToApk.enableNotifications === "function") {
-      window.WebToApk.enableNotifications();
-    }
-
-    if (typeof window.WebToApk.setPushUser === "function") {
-      const res = window.WebToApk.setPushUser(String(uid));
-      debug.setPushUserResult = String(res ?? "ok");
-    }
-
-    debug.pushUser = window.WebToApk.getPushUser?.() || "";
-    debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
-  } catch (e) {
-    debug.pushError = String(e?.message || e);
+  // استخدام AppMint helper إذا كان متاحاً
+  if (window.AppMint && typeof window.AppMint.enableNotifications === "function") {
+    window.AppMint.enableNotifications().then(res => {
+      debug.enableNotificationsResult = JSON.stringify(res);
+    }).catch(e => {
+      debug.enableNotificationsError = String(e?.message || e);
+    });
   }
-}
 
+  // ربط المستخدم عبر WebToApk (يعمل فقط إذا كان AppMint Push مفعلاً في البناء)
+  if (typeof window.WebToApk.setPushUser === "function") {
+    const res = window.WebToApk.setPushUser(String(uid));
+    debug.setPushUserResult = String(res);
+  }
+
+  // قراءة الحالة
+  debug.pushUser = window.WebToApk.getPushUser?.() || "";
+  debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
+}
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
