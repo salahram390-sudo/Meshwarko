@@ -133,7 +133,7 @@ export async function initFirebaseMessaging(uid) {
       try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
       try { debug.notifEnabled = await window.WebToApk.getNotificationState?.(); } catch (_) {}
 
-      await linkPushUser(uid);
+      await linkPushUser(uid, debug);
       debug.requested = true;
 
       try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
