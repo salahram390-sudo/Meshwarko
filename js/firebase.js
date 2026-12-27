@@ -94,35 +94,25 @@ function linkOneSignalUser(uid) {
   }
 }
 
-async function linkPushUser(uid) {
-  try {
-    if (!window.WebToApk) return;
+async function linkPushUser(uid, debug) {
+  if (!window.WebToApk) return;
 
-    // 1) طلب إذن الإشعارات
-    try {
-      if (typeof window.WebToApk.requestNotificationPermission === "function") {
-        await window.WebToApk.requestNotificationPermission();
-      }
-    } catch (_) {}
+  try { await window.WebToApk.requestNotificationPermission?.(); } catch (_) {}
+  try { await window.WebToApk.enableNotifications?.(); } catch (_) {}
 
-    // 2) تفعيل الإشعارات
-    try {
-      if (typeof window.WebToApk.enableNotifications === "function") {
-        await window.WebToApk.enableNotifications();
-      }
-    } catch (_) {}
-
-    // 3) ربط المستخدم بالإشعارات
+  for (let i = 0; i < 6; i++) {
     try {
       if (typeof window.WebToApk.setPushUser === "function") {
-        await window.WebToApk.setPushUser(String(uid));
-        console.log("✅ WebToApk setPushUser:", uid);
+        const res = await window.WebToApk.setPushUser(String(uid));
+        debug.setPushUserResult = String(res ?? "void");
       }
+      await new Promise(r => setTimeout(r, 1500));
+      const u = await window.WebToApk.getPushUser?.();
+      debug.pushUser = u || "";
+      if (u) break;
     } catch (e) {
-      console.warn("setPushUser error:", e);
+      debug.setPushUserError = String(e?.message || e);
     }
-  } catch (e) {
-    console.warn("linkPushUser error:", e);
   }
 }
 
