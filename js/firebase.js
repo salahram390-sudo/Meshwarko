@@ -94,35 +94,66 @@ function linkOneSignalUser(uid) {
   }
 }
 
+async function linkPushUser(uid) {
+  try {
+    if (!window.WebToApk) return;
+
+    // 1) طلب إذن الإشعارات
+    try {
+      if (typeof window.WebToApk.requestNotificationPermission === "function") {
+        await window.WebToApk.requestNotificationPermission();
+      }
+    } catch (_) {}
+
+    // 2) تفعيل الإشعارات
+    try {
+      if (typeof window.WebToApk.enableNotifications === "function") {
+        await window.WebToApk.enableNotifications();
+      }
+    } catch (_) {}
+
+    // 3) ربط المستخدم بالإشعارات
+    try {
+      if (typeof window.WebToApk.setPushUser === "function") {
+        await window.WebToApk.setPushUser(String(uid));
+        console.log("✅ WebToApk setPushUser:", uid);
+      }
+    } catch (e) {
+      console.warn("setPushUser error:", e);
+    }
+  } catch (e) {
+    console.warn("linkPushUser error:", e);
+  }
+}
+
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
-  // ربط المستخدم بـ OneSignal
-  linkOneSignalUser(uid);
+  const debug = {
+    hasWebToApk: !!window.WebToApk,
+    notifPermState: null,
+    notifEnabled: null,
+    pushUser: null,
+    pushTags: null,
+    requested: false,
+  };
 
-  const allKeys = window.WebToApk ? Object.keys(window.WebToApk) : [];
-const importantKeys = allKeys.filter(k =>
-  /push|notif|one|signal|fcm|token|user|login|external|subscr|perm|firebase/i.test(k)
-);
+  if (window.WebToApk) {
+    try {
+      try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
+      try { debug.notifEnabled = await window.WebToApk.getNotificationState?.(); } catch (_) {}
 
-const debug = {
-  hasNativeBridge: !!window.NativeBridge,
-  hasWebToApk: !!window.WebToApk,
-  importantKeys: importantKeys,
-  notifEnabled: null,
-  notifPermState: null,
-  appInfo: null,
-};
+      await linkPushUser(uid);
+      debug.requested = true;
 
-  try {
-    if (window.NativeBridge) {
-      try { debug.notifEnabled = await window.NativeBridge.areNotificationsEnabled?.(); } catch (_) {}
-      try { debug.notifPermState = await window.NativeBridge.getNotificationPermissionState?.(); } catch (_) {}
-      try { debug.appInfo = await window.NativeBridge.getAppInfo?.(); } catch (_) {}
-      try { await window.NativeBridge.requestNotificationPermission?.(); } catch (_) {}
-      try { await window.NativeBridge.startBackgroundService?.(); } catch (_) {}
+      try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
+      try { debug.notifEnabled = await window.WebToApk.getNotificationState?.(); } catch (_) {}
+      try { debug.pushUser = await window.WebToApk.getPushUser?.(); } catch (_) {}
+      try { debug.pushTags = await window.WebToApk.getPushTags?.(); } catch (_) {}
+    } catch (e) {
+      console.warn("WebToApk init error:", e);
     }
-  } catch (_) {}
+  }
 
   try {
     await updateDoc(doc(db, "users", uid), {
