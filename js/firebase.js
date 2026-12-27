@@ -94,25 +94,26 @@ function linkOneSignalUser(uid) {
   }
 }
 
-async function linkPushUser(uid, debug) {
+function linkPushUser(uid, debug) {
   if (!window.WebToApk) return;
 
-  try { await window.WebToApk.requestNotificationPermission?.(); } catch (_) {}
-  try { await window.WebToApk.enableNotifications?.(); } catch (_) {}
-
-  for (let i = 0; i < 6; i++) {
-    try {
-      if (typeof window.WebToApk.setPushUser === "function") {
-        const res = await window.WebToApk.setPushUser(String(uid));
-        debug.setPushUserResult = String(res ?? "void");
-      }
-      await new Promise(r => setTimeout(r, 1500));
-      const u = await window.WebToApk.getPushUser?.();
-      debug.pushUser = u || "";
-      if (u) break;
-    } catch (e) {
-      debug.setPushUserError = String(e?.message || e);
+  try {
+    if (typeof window.WebToApk.requestNotificationPermission === "function") {
+      window.WebToApk.requestNotificationPermission();
     }
+    if (typeof window.WebToApk.enableNotifications === "function") {
+      window.WebToApk.enableNotifications();
+    }
+
+    if (typeof window.WebToApk.setPushUser === "function") {
+      const res = window.WebToApk.setPushUser(String(uid));
+      debug.setPushUserResult = String(res ?? "ok");
+    }
+
+    debug.pushUser = window.WebToApk.getPushUser?.() || "";
+    debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
+  } catch (e) {
+    debug.pushError = String(e?.message || e);
   }
 }
 
@@ -130,18 +131,18 @@ export async function initFirebaseMessaging(uid) {
 
   if (window.WebToApk) {
     try {
-      try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
-      try { debug.notifEnabled = await window.WebToApk.getNotificationState?.(); } catch (_) {}
+      debug.notifPermState = window.WebToApk.getNotificationPermission?.() || "";
+      debug.notifEnabled = window.WebToApk.getNotificationState?.() || "";
 
-      await linkPushUser(uid, debug);
+      linkPushUser(uid, debug);
       debug.requested = true;
 
-      try { debug.notifPermState = await window.WebToApk.getNotificationPermission?.(); } catch (_) {}
-      try { debug.notifEnabled = await window.WebToApk.getNotificationState?.(); } catch (_) {}
-      try { debug.pushUser = await window.WebToApk.getPushUser?.(); } catch (_) {}
-      try { debug.pushTags = await window.WebToApk.getPushTags?.(); } catch (_) {}
+      debug.notifPermState = window.WebToApk.getNotificationPermission?.() || "";
+      debug.notifEnabled = window.WebToApk.getNotificationState?.() || "";
+      debug.pushUser = window.WebToApk.getPushUser?.() || "";
+      debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
     } catch (e) {
-      console.warn("WebToApk init error:", e);
+      debug.initError = String(e?.message || e);
     }
   }
 
