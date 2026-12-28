@@ -82,12 +82,29 @@ jobs:
               s = s.replace("<application", perms + "\n    <application", 1)
           open(p, "w").write(s)
           PY
-- name: Generate app icons
+
+          - name: Generate app icons with ImageMagick
   run: |
-    mkdir -p resources
-    convert assets/logo.png -resize 1024x1024 -background "#0E0D08" -gravity center -extent 1024x1024 resources/icon.png
-    cp resources/icon.png resources/icon-only.png
-    npx --yes @capacitor/assets@3.0.5 generate --android --assets resources --iconBackgroundColor "#0E0D08" --iconBackgroundColorDark "#0E0D08"
+    sudo apt-get update -qq
+    sudo apt-get install -y imagemagick
+
+    mkdir -p android/app/src/main/res/mipmap-hdpi
+    mkdir -p android/app/src/main/res/mipmap-mdpi
+    mkdir -p android/app/src/main/res/mipmap-xhdpi
+    mkdir -p android/app/src/main/res/mipmap-xxhdpi
+    mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+
+    convert assets/logo.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+    convert assets/logo.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+    convert assets/logo.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+    convert assets/logo.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+    convert assets/logo.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+    convert assets/logo.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+    convert assets/logo.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+    convert assets/logo.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
+    convert assets/logo.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+    convert assets/logo.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+
       - name: Sync Capacitor
         run: npx cap sync android
 
