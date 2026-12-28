@@ -1,0 +1,8 @@
+{
+  "appId": "com.w2a.eg9l",
+  "appName": "Meshwarko",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
