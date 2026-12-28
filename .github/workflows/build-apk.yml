@@ -83,27 +83,41 @@ jobs:
           open(p, "w").write(s)
           PY
 
-          - name: Generate app icons with ImageMagick
-  run: |
-    sudo apt-get update -qq
-    sudo apt-get install -y imagemagick
+      - name: Generate and apply app icons with ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
 
-    mkdir -p android/app/src/main/res/mipmap-hdpi
-    mkdir -p android/app/src/main/res/mipmap-mdpi
-    mkdir -p android/app/src/main/res/mipmap-xhdpi
-    mkdir -p android/app/src/main/res/mipmap-xxhdpi
-    mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          RES_DIR="android/app/src/main/res"
+          SRC="assets/logo.png"
 
-    convert assets/logo.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-    convert assets/logo.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-    convert assets/logo.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-    convert assets/logo.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-    convert assets/logo.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-    convert assets/logo.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-    convert assets/logo.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-    convert assets/logo.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-    convert assets/logo.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-    convert assets/logo.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          # إنشاء أيقونة أساسية مربعة بخلفية داكنة ومساحة أمان
+          convert "$SRC" -resize 720x720 -background "#0E0D08" -gravity center -extent 1024x1024 /tmp/icon_master.png
+
+          # إنشاء الأيقونات لكل كثافة
+          for density_size in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density="${density_size%%:*}"
+            size="${density_size##*:}"
+            dir="$RES_DIR/mipmap-$density"
+            mkdir -p "$dir"
+
+            convert /tmp/icon_master.png -resize ${size}x${size} "$dir/ic_launcher.png"
+            convert /tmp/icon_master.png -resize ${size}x${size} "$dir/ic_launcher_round.png"
+            convert /tmp/icon_master.png -resize ${size}x${size} "$dir/ic_launcher_foreground.png"
+          done
+
+          # توحيد خلفية الأيقونة التكيفية (Adaptive Icon) للون الداكن
+          if [ -f "$RES_DIR/values/ic_launcher_background.xml" ]; then
+            cat > "$RES_DIR/values/ic_launcher_background.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#0E0D08</color>
+          </resources>
+          XML
+          fi
+
+          # تحديث أيقونة الإشعارات الصغيرة (Monochrome/White) لو حبيت لاحقاً
+          # convert "$SRC" -resize 96x96 "$RES_DIR/drawable-xxxhdpi/ic_stat_onesignal_default.png"
 
       - name: Sync Capacitor
         run: npx cap sync android
