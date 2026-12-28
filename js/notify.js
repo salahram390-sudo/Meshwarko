@@ -4,20 +4,28 @@ let requestLoopAudio = null;
 
 export async function ensureNotificationPermission(ask = true) {
   try {
-    if ("Notification" in window && Notification.permission === "granted") {
-      return "granted";
-    }
-    if (!ask) {
-      return ("Notification" in window) ? Notification.permission : "unsupported";
+    // 1) طلب الإذن عبر جسر WebToApk
+    if (window.WebToApk) {
+      try {
+        if (typeof window.WebToApk.requestNotificationPermission === "function") {
+          window.WebToApk.requestNotificationPermission();
+        }
+        if (typeof window.WebToApk.enableNotifications === "function") {
+          window.WebToApk.enableNotifications();
+        }
+      } catch (_) {}
     }
 
-    if (window.OneSignal && window.OneSignal.Notifications &&
-        typeof window.OneSignal.Notifications.requestPermission === "function") {
+    // 2) طلب الإذن عبر OneSignal أو المتصفح
+    if (window.OneSignal?.Notifications?.requestPermission) {
       const ok = await window.OneSignal.Notifications.requestPermission();
       return ok ? "granted" : "denied";
     }
 
-    if (!("Notification" in window)) return "unsupported";
+    if (!("Notification" in window)) return window.WebToApk ? "granted" : "unsupported";
+    if (Notification.permission === "granted") return "granted";
+    if (!ask) return Notification.permission;
+
     const res = await Notification.requestPermission();
     return res;
   } catch {
@@ -87,16 +95,68 @@ export function toast(title, message, ms = 3500) {
   setTimeout(() => { if (el.isConnected) el.remove(); }, ms);
 }
 
-export async function notify({ 
-  title, 
-  body, 
-  tag = "mashwark", 
-  vibrate = true, 
+// ============ إشعار أندرويد أصلي عبر WebToApk ============
+function nativeNotify(title, body, tag) {
+  const w = window.WebToApk;
+  if (!w) return;
+
+  const payload = {
+    id: String(tag || Date.now()),
+    title: String(title || ""),
+    body: String(body || ""),
+    tag: String(tag || "")
+  };
+
+  const safeCall = (fn) => {
+    try { return fn(); } catch (e) { console.warn("nativeNotify call failed:", e); return undefined; }
+  };
+
+  // 1) showNotification
+  if (typeof w.showNotification === "function") {
+    if (w.showNotification.length >= 2) {
+      safeCall(() => w.showNotification(payload.title, payload.body, payload.tag));
+    } else {
+      let r = safeCall(() => w.showNotification(payload));
+      if (r === undefined) safeCall(() => w.showNotification(JSON.stringify(payload)));
+    }
+  }
+
+  // 2) notify
+  if (typeof w.notify === "function") {
+    if (w.notify.length >= 2) {
+      safeCall(() => w.notify(payload.title, payload.body));
+    } else {
+      let r = safeCall(() => w.notify(payload));
+      if (r === undefined) safeCall(() => w.notify(JSON.stringify(payload)));
+    }
+  }
+
+  // 3) wbNotify
+  if (typeof w.wbNotify === "function") {
+    if (w.wbNotify.length >= 2) {
+      safeCall(() => w.wbNotify(payload.title, payload.body));
+    } else {
+      let r = safeCall(() => w.wbNotify(payload));
+      if (r === undefined) safeCall(() => w.wbNotify(JSON.stringify(payload)));
+    }
+  }
+}
+
+export async function notify({
+  title,
+  body,
+  tag = "mashwark",
+  vibrate = true,
   sound = true,
   icon = "./logo.png"
 }) {
+  // 1) توست داخل الصفحة
   toast(title, body);
 
+  // 2) إشعار أندرويد أصلي (يظهر في شريط الإشعارات والشاشة المقفولة)
+  nativeNotify(title, body, tag);
+
+  // 3) الصوت
   if (sound) {
     if (tag.includes("request") || tag === "new-ride-request") {
       startRequestSound();
@@ -105,5 +165,6 @@ export async function notify({
     }
   }
 
+  // 4) الاهتزاز
   if (vibrate && navigator.vibrate) navigator.vibrate([80, 40, 80]);
 }
