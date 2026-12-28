@@ -116,34 +116,59 @@ function linkPushUser(uid, debug) {
   debug.pushUser = window.WebToApk.getPushUser?.() || "";
   debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
 }
+async function initNativeOneSignal(uid, debug) {
+  try {
+    if (!window.cordova && !window.Capacitor) return;
+
+    if (!window.plugins?.OneSignal && window.cordova) {
+      await new Promise((resolve) => {
+        const t = setTimeout(resolve, 3000);
+        document.addEventListener("deviceready", () => { clearTimeout(t); resolve(); }, { once: true });
+      });
+    }
+
+    const Geo = window.Capacitor?.Plugins?.Geolocation;
+    if (Geo?.requestPermissions) {
+      try { await Geo.requestPermissions({ permissions: ["location", "coarseLocation"] }); } catch (_) {}
+    }
+
+    const nativeOS = window.plugins?.OneSignal;
+    if (!nativeOS) return;
+
+    if (!window.__osNativeInit) {
+      if (typeof nativeOS.initialize === "function") {
+        nativeOS.initialize("e4c91cce-d41e-4553-8de6-f7a9651a1a76");
+      }
+      try {
+        nativeOS.Notifications?.requestPermission?.(true);
+        nativeOS.Notifications?.addEventListener?.("foregroundWillDisplay", (event) => {
+          try { event.preventDefault(); event.notification.display(); } catch (_) {}
+        });
+      } catch (_) {}
+      window.__osNativeInit = true;
+    }
+
+    if (uid && typeof nativeOS.login === "function") {
+      await nativeOS.login(String(uid));
+      debug.nativeOneSignalLogin = "ok";
+    }
+  } catch (e) {
+    debug.nativeOneSignalError = String(e?.message || e);
+  }
+}
+
 export async function initFirebaseMessaging(uid) {
   if (!uid) return null;
 
   const debug = {
     hasWebToApk: !!window.WebToApk,
-    notifPermState: null,
-    notifEnabled: null,
-    pushUser: null,
-    pushTags: null,
-    requested: false,
+    hasCapacitor: !!window.Capacitor,
+    hasCordova: !!window.cordova,
+    nativeOneSignalLogin: null,
+    nativeOneSignalError: null,
   };
 
-  if (window.WebToApk) {
-    try {
-      debug.notifPermState = window.WebToApk.getNotificationPermission?.() || "";
-      debug.notifEnabled = window.WebToApk.getNotificationState?.() || "";
-
-      linkPushUser(uid, debug);
-      debug.requested = true;
-
-      debug.notifPermState = window.WebToApk.getNotificationPermission?.() || "";
-      debug.notifEnabled = window.WebToApk.getNotificationState?.() || "";
-      debug.pushUser = window.WebToApk.getPushUser?.() || "";
-      debug.pushTags = window.WebToApk.getPushTags?.() || "{}";
-    } catch (e) {
-      debug.initError = String(e?.message || e);
-    }
-  }
+  await initNativeOneSignal(uid, debug);
 
   try {
     await updateDoc(doc(db, "users", uid), {
