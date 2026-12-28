@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "889669815551",
+    "project_id": "meshwarkomm",
+    "storage_bucket": "meshwarkomm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:889669815551:android:5d227c2db0f461d9ff10ca",
+        "android_client_info": {
+          "package_name": "com.w2a.eg9l"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyHjPahi3EpkbtU3ABvMWvaOPjO84oMBo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:889669815551:android:d6f5e6a0fec3d80aff10ca",
+        "android_client_info": {
+          "package_name": "com.w2a.p3c320f674fca471080c193b628fd8554"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyHjPahi3EpkbtU3ABvMWvaOPjO84oMBo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
