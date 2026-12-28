@@ -82,7 +82,12 @@ jobs:
               s = s.replace("<application", perms + "\n    <application", 1)
           open(p, "w").write(s)
           PY
-
+- name: Generate app icons
+  run: |
+    mkdir -p resources
+    convert assets/logo.png -resize 1024x1024 -background "#0E0D08" -gravity center -extent 1024x1024 resources/icon.png
+    cp resources/icon.png resources/icon-only.png
+    npx --yes @capacitor/assets@3.0.5 generate --android --assets resources --iconBackgroundColor "#0E0D08" --iconBackgroundColorDark "#0E0D08"
       - name: Sync Capacitor
         run: npx cap sync android
 
