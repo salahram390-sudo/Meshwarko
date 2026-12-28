@@ -154,3 +154,15 @@ export async function initFirebaseMessaging(uid) {
 
   return null;
 }
+export async function sendPushToUser(userId, title, body) {
+  if (window.AppMint && typeof window.AppMint.notifyUser === "function") {
+    try {
+      const result = await window.AppMint.notifyUser(userId, { title, body });
+      console.log("✅ Notification sent:", result);
+    } catch (error) {
+      console.warn("❌ Failed to send notification:", error);
+    }
+  } else {
+    console.warn("AppMint.notifyUser is not available.");
+  }
+}
