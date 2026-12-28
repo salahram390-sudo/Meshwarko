@@ -1,0 +1,99 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare www directory
+        run: |
+          rm -rf www
+          mkdir -p www
+          cp -r index.html passenger.html driver.html admin.html delete-account.html privacy.html manifest.json OneSignalSDKWorker.js assets js www/
+
+      - name: Add Capacitor Android platform
+        run: |
+          npx cap add android
+          cp google-services.json android/app/google-services.json
+
+      - name: Configure Android build (Google Services & SDK versions)
+        run: |
+          python3 - <<'PY'
+          import re
+          p = "android/build.gradle"
+          s = open(p).read()
+          if "com.google.gms:google-services" not in s:
+              s = s.replace("dependencies {", "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
+          open(p, "w").write(s)
+
+          p2 = "android/app/build.gradle"
+          s2 = open(p2).read()
+          if "com.google.gms.google-services" not in s2:
+              s2 += "\napply plugin: 'com.google.gms.google-services'\n"
+          open(p2, "w").write(s2)
+
+          p3 = "android/variables.gradle"
+          s3 = open(p3).read()
+          s3 = re.sub(r"minSdkVersion = \d+", "minSdkVersion = 24", s3)
+          s3 = re.sub(r"targetSdkVersion = \d+", "targetSdkVersion = 34", s3)
+          s3 = re.sub(r"compileSdkVersion = \d+", "compileSdkVersion = 34", s3)
+          open(p3, "w").write(s3)
+          PY
+
+      - name: Add Android permissions to Manifest
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = """
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+          """
+          if "ACCESS_FINE_LOCATION" not in s:
+              s = s.replace("<application", perms + "\n    <application", 1)
+          open(p, "w").write(s)
+          PY
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meshwarko-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
