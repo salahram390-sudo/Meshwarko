@@ -449,8 +449,21 @@ onAuthStateChanged(auth, async (user) => {
   if (isRedirecting) return;
 
   const appRootEl = document.getElementById("appRoot");
-  if (appRootEl) appRootEl.classList.remove("app-hidden");
+  const currentPage0 = location.pathname.split("/").pop() || "index.html";
+
   if (user) {
+    // لو مسجل دخول وعلى صفحة البداية: نخلي الشاشة مخفية ونعرض رسالة تحويل بسيطة
+    if (currentPage0 === "index.html" || currentPage0 === "" || currentPage0 === "Meshwarko") {
+      if (appRootEl) {
+        appRootEl.classList.remove("app-hidden");
+        appRootEl.innerHTML = '<div style="padding:40px;text-align:center;color:#FFD700;font-family:sans-serif;font-size:18px;">جارٍ التحويل...</div>';
+      }
+    } else if (appRootEl) {
+      appRootEl.classList.remove("app-hidden");
+    }
+  } else {
+    if (appRootEl) appRootEl.classList.remove("app-hidden");
+  }
     btnLogout?.classList.remove("hidden");
 
     try {
