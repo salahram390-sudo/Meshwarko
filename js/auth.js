@@ -527,8 +527,6 @@ onAuthStateChanged(auth, async (user) => {
   document.documentElement.classList.add("ready");
 });
 
-initAdmin().catch(() => {});
-
 function friendlyAuthError(err) {
   const code = err?.code || "";
   if (code.includes("auth/invalid-email")) return "الإيميل غير صحيح.";
