@@ -4,8 +4,7 @@ let requestLoopAudio = null;
 
 export async function ensureNotificationPermission(ask = true) {
   try {
-    // 1) طلب الإذن عبر جسر WebToApk
-    if (window.WebToApk) {
+    if (window.Capacitor) return "granted";
       try {
         if (typeof window.WebToApk.requestNotificationPermission === "function") {
           window.WebToApk.requestNotificationPermission();
