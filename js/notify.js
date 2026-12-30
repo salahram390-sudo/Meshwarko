@@ -5,30 +5,42 @@ let requestLoopAudio = null;
 export async function ensureNotificationPermission(ask = true) {
   try {
     if (window.Capacitor) return "granted";
+
+    const webToApk = window.WebToApk;
+
+    if (webToApk) {
       try {
-        if (typeof window.WebToApk.requestNotificationPermission === "function") {
-          window.WebToApk.requestNotificationPermission();
+        if (typeof webToApk.requestNotificationPermission === "function") {
+          await webToApk.requestNotificationPermission();
         }
-        if (typeof window.WebToApk.enableNotifications === "function") {
-          window.WebToApk.enableNotifications();
+
+        if (typeof webToApk.enableNotifications === "function") {
+          await webToApk.enableNotifications();
         }
-      } catch (_) {}
+      } catch (e) {
+        console.warn("WebToApk permission error:", e);
+      }
     }
 
-    // 2) طلب الإذن عبر OneSignal أو المتصفح
-    if (window.OneSignal?.Notifications?.requestPermission) {
+    if (window.OneSignal?.Notifications?.requestPermission && ask) {
       const ok = await window.OneSignal.Notifications.requestPermission();
       return ok ? "granted" : "denied";
     }
 
-    if (!("Notification" in window)) return window.WebToApk ? "granted" : "unsupported";
+    if (!("Notification" in window)) {
+      return webToApk ? "granted" : "unsupported";
+    }
+
     if (Notification.permission === "granted") return "granted";
     if (!ask) return Notification.permission;
 
-    const res = await Notification.requestPermission();
-    return res;
-  } catch {
-    return ("Notification" in window) ? Notification.permission : "unsupported";
+    return await Notification.requestPermission();
+
+  } catch (err) {
+    console.error("Notification permission error:", err);
+    return ("Notification" in window)
+      ? Notification.permission
+      : "unsupported";
   }
 }
 
