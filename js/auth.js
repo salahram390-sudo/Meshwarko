@@ -520,9 +520,10 @@ onAuthStateChanged(auth, async (user) => {
       adminEntryBtn?.classList.add("hidden");
     }
   } else {
-    btnLogout?.classList.add("hidden");
-    adminEntryBtn?.classList.add("hidden");
-  }
+  btnLogout?.classList.add("hidden");
+  adminEntryBtn?.classList.add("hidden");
+  initAdmin().catch(() => {});
+}
 
   document.documentElement.classList.add("ready");
 });
