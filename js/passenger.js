@@ -1563,14 +1563,11 @@ if (!user) {
     } catch (e) {
       console.warn("Median OneSignal error:", e);
     }
-  } else if (window.OneSignalDeferred) {
-    window.OneSignalDeferred.push(async function (OneSignal) {
-      await OneSignal.login(user.uid);
-    });
-  } else {
-    console.warn("OneSignal not available in passenger.js");
-  }
-  // ================================================
+  } else if (!window.Capacitor && window.OneSignalDeferred) {
+  window.OneSignalDeferred.push(async function (OneSignal) {
+    await OneSignal.login(user.uid);
+  });
+}
 
   await ensureNotificationPermission(true);
   const me = await getDoc(doc(db, "users", user.uid)); myData = me.exists() ? me.data() : {};
