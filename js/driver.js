@@ -652,14 +652,27 @@ async function cleanupDriverOnline() { try { if (ownDriverPosDocRef) await delet
 function startDriverHeartbeat() { if (!heartbeatInterval) heartbeatInterval = setInterval(pushDriverOnline, 45000); }
 function stopDriverHeartbeat() { if (heartbeatInterval) clearInterval(heartbeatInterval); heartbeatInterval = null; }
 
+let __lastDriverPush = 0;
 function startLiveTracking(rideId) {
   if (!navigator.geolocation) return;
   stopLiveTracking(); trackingRideId = rideId; trackingEnabled = true; setTrackBtn();
   const pushRideLoc = async (lat, lon) => { try { await updateDoc(doc(db, "rides", trackingRideId), { driverLoc: { lat, lon }, driverLocUpdatedAt: serverTimestamp() }); } catch (e) { console.warn("update driverLoc failed", e); } };
   geoWatchId = navigator.geolocation.watchPosition(async (pos) => {
-    const lat = pos.coords.latitude, lon = pos.coords.longitude; myLocation = { lat, lon }; updateOwnDriverMarker(lat, lon, false); await pushDriverOnline(); if (trackingRideId) await pushRideLoc(lat, lon); await tryAutoCompleteCurrentRide();
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    myLocation = { lat, lon };
+    updateOwnDriverMarker(lat, lon, false);
+
+    // تحديث driversOnline مرة كل 15 ثانية بحد أقصى
+    if (Date.now() - __lastDriverPush > 15000) {
+      __lastDriverPush = Date.now();
+      await pushDriverOnline();
+    }
+
+    if (trackingRideId) await pushRideLoc(lat, lon);
+    await tryAutoCompleteCurrentRide();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
 }
+
 function stopLiveTracking() { if (geoWatchId != null) navigator.geolocation.clearWatch(geoWatchId); geoWatchId = null; trackingRideId = null; trackingEnabled = false; setTrackBtn(); }
 async function initAdmin() { admin = await loadEgyptAdmin(); }
 
