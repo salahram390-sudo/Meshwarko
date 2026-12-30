@@ -920,13 +920,16 @@ function startLiveDriversLayer({ governorate, center }) {
       if (![lat, lon].every(Number.isFinite) || Date.now() - lastSeenMs > DRIVER_ONLINE_MAX_AGE_MS) return;
       seen.add(uid);
       const prev = driverMarkers.get(uid);
-      if (!prev) {
-        const marker = L.marker([lat, lon], { icon: createCarIcon(0) }).addTo(map);
-        driverMarkers.set(uid, { marker, last: { lat, lon } });
-      } else {
-        moveCarMarkerSmooth(prev.marker, prev.last, { lat, lon }, 900);
-        prev.last = { lat, lon };
-      }
+if (!prev) {
+  const marker = L.marker([lat, lon], { icon: createCarIcon(0) }).addTo(map);
+  driverMarkers.set(uid, { marker, last: { lat, lon } });
+} else {
+  const moved = haversineMeters(prev.last, { lat, lon });
+  if (!Number.isFinite(moved) || moved > 20) {
+    moveCarMarkerSmooth(prev.marker, prev.last, { lat, lon }, 900);
+    prev.last = { lat, lon };
+  }
+}
     });
     for (const [uid, obj] of driverMarkers.entries()) if (!seen.has(uid)) { try { obj.marker.remove(); } catch (_) {} driverMarkers.delete(uid); }
   }, (err) => console.error("PASSENGER liveDrivers ERROR:", err));
