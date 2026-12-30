@@ -63,27 +63,27 @@ jobs:
           PY
 
       - name: Add Android permissions to Manifest
-  run: |
-    python3 - <<'PY'
-    p = "android/app/src/main/AndroidManifest.xml"
-    s = open(p).read()
-    perms = """
-        <uses-permission android:name="android.permission.INTERNET" />
-        <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-        <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-        <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-        <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-        <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-        <uses-permission android:name="android.permission.WAKE_LOCK" />
-        <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-        <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    """
-    if "ACCESS_FINE_LOCATION" not in s:
-        s = s.replace("<application", perms + "\n    <application", 1)
-    if "largeHeap" not in s:
-        s = s.replace("<application", '<application android:largeHeap="true"', 1)
-    open(p, "w").write(s)
-    PY
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = """
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+          """
+          if "ACCESS_FINE_LOCATION" not in s:
+              s = s.replace("<application", perms + "\n    <application", 1)
+          if "largeHeap" not in s:
+              s = s.replace("<application", '<application android:largeHeap="true"', 1)
+          open(p, "w").write(s)
+          PY
 
       - name: Generate and apply app icons with ImageMagick
         run: |
@@ -101,11 +101,9 @@ jobs:
           </resources>
           XML
 
-          # تنظيف الحواف وإزالة الخلفية السوداء/الداكنة مع الحفاظ على أبعاد الشعار
           convert "$SRC" -fuzz 12% -trim +repage /tmp/logo_trim.png
           convert /tmp/logo_trim.png -fuzz 12% -transparent "#000000" -fuzz 8% -transparent "#0E0D08" /tmp/logo_clean.png
 
-          # 1) الأيقونات العادية والدائرية (Legacy + Round)
           for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${pair%%:*}"
             size="${pair##*:}"
@@ -119,7 +117,6 @@ jobs:
 
             cp /tmp/icon_sq.png "$dir/ic_launcher.png"
 
-            # قناع دائري
             convert -size ${size}x${size} xc:black -fill white \
               -draw "circle $((size/2)),$((size/2)) $((size/2)),1" /tmp/circle_mask.png
 
@@ -127,7 +124,6 @@ jobs:
               -alpha off -compose CopyOpacity -composite "$dir/ic_launcher_round.png"
           done
 
-          # 2) الأيقونة التكيفية Adaptive (108dp مع مساحة أمان ~60% عشان متتقصش)
           for pair in "mdpi:108" "hdpi:162" "xhdpi:216" "xxhdpi:324" "xxxhdpi:432"; do
             density="${pair%%:*}"
             canvas="${pair##*:}"
