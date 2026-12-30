@@ -17,6 +17,7 @@ import { ensureNotificationPermission } from "./notify.js";
 
 let isAuthProcessing = false;
 let isRedirecting = false;
+let adminInitialized = false;
 
 // دالة ذكية: لو المدخل أرقام، بتحولها لإيميل وهمي، ولو إيميل بتسيبه زي ما هو
 function formatEmailOrPhone(input) {
@@ -181,45 +182,52 @@ setRole("passenger");
 showTab("login");
 
 async function initAdmin() {
-  admin = await loadEgyptAdmin();
+  if (adminInitialized) return;
+  adminInitialized = true;
+  try {
+    admin = await loadEgyptAdmin();
 
-  const govs = admin.governorates.map((g) => g.name);
+    const govs = admin.governorates.map((g) => g.name);
 
-  fillSelect(pGov, govs);
-  fillSelect(pGovLogin, govs);
-  fillSelect(dGov, govs);
-  fillSelect(dGovLogin, govs);
+    fillSelect(pGov, govs);
+    fillSelect(pGovLogin, govs);
+    fillSelect(dGov, govs);
+    fillSelect(dGovLogin, govs);
 
-  const setCenters = (govName, centerSelect) => {
-    const g = admin.governorates.find((x) => x.name === govName);
-    fillSelect(centerSelect, g?.centers || ["—"]);
-  };
+    const setCenters = (govName, centerSelect) => {
+      const g = admin.governorates.find((x) => x.name === govName);
+      fillSelect(centerSelect, g?.centers || ["—"]);
+    };
 
-  setCenters(pGov?.value, pCenter);
-  setCenters(pGovLogin?.value, pCenterLogin);
-  setCenters(dGov?.value, dCenter);
-  setCenters(dGovLogin?.value, dCenterLogin);
+    setCenters(pGov?.value, pCenter);
+    setCenters(pGovLogin?.value, pCenterLogin);
+    setCenters(dGov?.value, dCenter);
+    setCenters(dGovLogin?.value, dCenterLogin);
 
-  pGov?.addEventListener("change", () => setCenters(pGov.value, pCenter));
-  pGovLogin?.addEventListener("change", () => setCenters(pGovLogin.value, pCenterLogin));
-  dGov?.addEventListener("change", () => setCenters(dGov.value, dCenter));
-  dGovLogin?.addEventListener("change", () => setCenters(dGovLogin.value, dCenterLogin));
+    pGov?.addEventListener("change", () => setCenters(pGov.value, pCenter));
+    pGovLogin?.addEventListener("change", () => setCenters(pGovLogin.value, pCenterLogin));
+    dGov?.addEventListener("change", () => setCenters(dGov.value, dCenter));
+    dGovLogin?.addEventListener("change", () => setCenters(dGovLogin.value, dCenterLogin));
 
-  const vehicles = admin.vehicleTypes;
+    const vehicles = admin.vehicleTypes;
 
-  const render = () => {
-    renderVehicleGrid(dVehicles, vehicles, driverVehicle, (id) => {
-      driverVehicle = id;
-      render();
-    });
+    const render = () => {
+      renderVehicleGrid(dVehicles, vehicles, driverVehicle, (id) => {
+        driverVehicle = id;
+        render();
+      });
 
-    renderVehicleGrid(dVehiclesLogin, vehicles, driverVehicleLogin, (id) => {
-      driverVehicleLogin = id;
-      render();
-    });
-  };
+      renderVehicleGrid(dVehiclesLogin, vehicles, driverVehicleLogin, (id) => {
+        driverVehicleLogin = id;
+        render();
+      });
+    };
 
-  render();
+    render();
+  } catch (e) {
+    adminInitialized = false;
+    throw e;
+  }
 }
 
 loginForm?.addEventListener("submit", async (e) => {
@@ -230,7 +238,7 @@ loginForm?.addEventListener("submit", async (e) => {
 
   try {
     const emailInput = $("#loginEmail")?.value.trim();
-    const email = formatEmailOrPhone(emailInput); // هنا بنحول الرقم لإيميل وهمي
+    const email = formatEmailOrPhone(emailInput);
     const pass = $("#loginPass")?.value;
 
     if (!email || !pass) {
@@ -328,10 +336,10 @@ registerForm?.addEventListener("submit", async (e) => {
   try {
     const name = $("#regName")?.value.trim();
     const phone = $("#regPhone")?.value.trim();
-    
+
     const emailInput = $("#regEmail")?.value.trim();
-    const email = formatEmailOrPhone(emailInput); // هنا بنحول الرقم لإيميل وهمي
-    
+    const email = formatEmailOrPhone(emailInput);
+
     const pass = $("#regPass")?.value;
 
     if (!name || !phone || !email || !pass) {
@@ -396,7 +404,7 @@ registerForm?.addEventListener("submit", async (e) => {
     } catch (e) {
       console.warn("فشل إشعار الأدمن:", e?.message);
     }
-    // ====================================================
+
     await redirectLoggedUser(cred.user);
   } catch (err) {
     setText(regHint, friendlyAuthError(err));
@@ -429,7 +437,7 @@ async function redirectLoggedUser(user) {
   }
 
   const targetPage = getSafeTargetPage(profile);
-safeRedirect(targetPage);
+  safeRedirect(targetPage);
 }
 
 function safeRedirect(targetPage) {
@@ -449,22 +457,25 @@ onAuthStateChanged(auth, async (user) => {
   if (isRedirecting) return;
 
   const appRootEl = document.getElementById("appRoot");
-  const currentPage0 = location.pathname.split("/").pop() || "index.html";
+  const currentPage = location.pathname.split("/").pop() || "index.html";
+  const isIndexPage = (currentPage === "index.html" || currentPage === "" || currentPage === "Meshwarko");
 
   if (user) {
-    // لو مسجل دخول وعلى صفحة البداية: نخلي الشاشة مخفية ونعرض رسالة تحويل بسيطة
-    if (currentPage0 === "index.html" || currentPage0 === "" || currentPage0 === "Meshwarko") {
-      if (appRootEl) {
-        appRootEl.classList.remove("app-hidden");
-        appRootEl.innerHTML = '<div style="padding:40px;text-align:center;color:#FFD700;font-family:sans-serif;font-size:18px;">جارٍ التحويل...</div>';
+    btnLogout?.classList.remove("hidden");
+
+    // لو مسجل دخول وعلى صفحة البداية: نخفي شاشة الدخول ونعرض لودر تحويل
+    if (isIndexPage) {
+      if (appRootEl) appRootEl.classList.add("app-hidden");
+      if (!document.getElementById("bootLoader")) {
+        const loader = document.createElement("div");
+        loader.id = "bootLoader";
+        loader.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0f14;color:#FFD700;font-family:sans-serif;font-size:18px;z-index:9999;";
+        loader.textContent = "جارٍ التحويل...";
+        document.body.appendChild(loader);
       }
     } else if (appRootEl) {
       appRootEl.classList.remove("app-hidden");
     }
-  } else {
-    if (appRootEl) appRootEl.classList.remove("app-hidden");
-  }
-    btnLogout?.classList.remove("hidden");
 
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
@@ -490,19 +501,17 @@ onAuthStateChanged(auth, async (user) => {
       const isAdmin = !!profile && profile.role === "admin" && profile.status !== "blocked";
       adminEntryBtn?.classList.toggle("hidden", !isAdmin);
 
-      const currentPage = location.pathname.split("/").pop() || "index.html";
       const targetPage = getSafeTargetPage(profile);
 
-      if (currentPage === "index.html" || currentPage === "" || currentPage === "Meshwarko") {
-  safeRedirect(targetPage);
-  return;
-}
+      if (isIndexPage) {
+        safeRedirect(targetPage);
+        return;
+      }
 
       try {
         await ensureNotificationPermission(true);
 
         window.OneSignalDeferred = window.OneSignalDeferred || [];
-
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
             await OneSignal.login(user.uid);
@@ -518,12 +527,16 @@ onAuthStateChanged(auth, async (user) => {
     } catch (err) {
       console.warn("AUTH STATE ERROR:", err?.message || err);
       adminEntryBtn?.classList.add("hidden");
+      if (isIndexPage && appRootEl) appRootEl.classList.remove("app-hidden");
+      const loader = document.getElementById("bootLoader");
+      if (loader) loader.remove();
     }
   } else {
-  btnLogout?.classList.add("hidden");
-  adminEntryBtn?.classList.add("hidden");
-  initAdmin().catch(() => {});
-}
+    if (appRootEl) appRootEl.classList.remove("app-hidden");
+    btnLogout?.classList.add("hidden");
+    adminEntryBtn?.classList.add("hidden");
+    initAdmin().catch(() => {});
+  }
 
   document.documentElement.classList.add("ready");
 });
@@ -541,13 +554,15 @@ function friendlyAuthError(err) {
 
 // ============ Fail-safe: إظهار الواجهة بعد 3 ثواني ============
 setTimeout(() => {
+  document.documentElement.style.visibility = "visible";
   const root = document.getElementById("appRoot");
-  if (root && root.classList.contains("app-hidden")) {
+  const hasLoader = !!document.getElementById("bootLoader");
+  if (root && root.classList.contains("app-hidden") && !hasLoader) {
     root.classList.remove("app-hidden");
   }
 }, 3000);
 
-// ============ زرار نسيت كلمة المرور (معدل) ============
+// ============ زرار نسيت كلمة المرور ============
 const resetBtn = document.getElementById("resetPasswordBtn");
 
 resetBtn?.addEventListener("click", async () => {
@@ -556,13 +571,11 @@ resetBtn?.addEventListener("click", async () => {
 
   const isPhone = /^[0-9]{10,15}$/.test(input.trim());
 
-  // لو المدخل رقم موبايل، نمنع الاسترجاع ونطلب منه يتواصل مع الدعم
   if (isPhone) {
     alert("عذراً، أنت مسجل برقم الهاتف. لا يمكن استرجاع كلمة المرور عبر الإيميل. يرجى التواصل مع الدعم الفني أو إنشاء حساب جديد.");
     return;
   }
 
-  // لو إيميل حقيقي، نكمل عادي
   const email = formatEmailOrPhone(input);
   try {
     await sendPasswordResetEmail(auth, email);
